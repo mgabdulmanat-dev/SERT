@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>СЕРТ</title>
+<meta name="claude:search" content="Қазақ тіліндегі жеке есеп беру күнделігі. Күндік есеп, намаз бен әдеттер, уәделер, міндеттер, қаржы, мақсаттар мен кітаптарды жазуға арналған қараңғы түсті панель.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#10151a;--card:#182028;--line:#2b3641;--tx:#eef1f2;--mut:#93a1ac;--ac:#c59a5c;--bad:#cf7b72;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Manrope,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px}h1{margin:0;font-size:34px;font-weight:800}h2{font-size:18px;margin:22px 0 8px}
+nav{display:flex;gap:4px;overflow-x:auto;margin:16px 0;border-bottom:1px solid var(--line)}
+button,input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-width:100%}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--ac)}nav button{border:0;background:none;white-space:nowrap;color:var(--mut)}nav .on{color:var(--tx);border-bottom:2px solid var(--ac);border-radius:0}
+.go{background:var(--ac);color:#15100a;border:0;font-weight:800}
+form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}textarea{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:start}
+.card div{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-line}.mut{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.grid .card{display:block;margin:0}.grid b{font-size:22px}
+.bar{height:6px;background:var(--line);margin:8px 0}.bar i{display:block;height:100%;background:var(--ac)}
+.chk{display:flex;flex-wrap:wrap;gap:6px}.chk .on{border-color:var(--ac);color:var(--ac)}
+</style></head><body><main>
+<h1>СЕРТ</h1><div>Өзіме серт, 2027</div><div class="mut" id="date"></div><nav id="nav"></nav><div id="msg" class="mut">Жүктелуде…</div><div id="view"></div>
+</main>
+<script>
+const F=(k,l,t,o)=>({k,l,t,o});
+const D=['Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі','Жексенбі'];
+const sched=n=>[F('name',n,'text'),F('wd','Күні','select',D),F('from','Басталуы','time'),F('to','Аяқталуы','time'),F('place','Орны / аудитория','text')];
+const week=t=>items.filter(x=>x.type===t).sort((a,b)=>D.indexOf(a.wd)-D.indexOf(b.wd)||(a.from||'').localeCompare(b.from||''));
+const S={
+lesson:['Сабақ',sched('Пән')],
+shift:['Жұмыс',sched('Жұмыс')],
+report:['Есеп',[F('date','Күні','date'),F('score','Күнге баға (1–10)','number'),F('done','Бүгін не істедім?','area'),F('fail','Не орындалмады, неге?','area'),F('thanks','Үш шүкір','area'),F('next','Ертеңгі басты іс','text')]],
+promise:['Уәделер',[F('name','Өзіме берген уәде','text'),F('date','Мерзімі','date'),F('st','Күйі','select',['Орындалуда','Орындадым','Орындамадым'])]],
+task:['Міндеттер',[F('name','Міндет','text'),F('date','Мерзімі','date'),F('st','Күйі','select',['Жоспарда','Бітті'])]],
+money:['Қаржы',[F('kind','Түрі','select',['Шығыс','Табыс','Жинақ']),F('sum','Сома, ₸','number'),F('cat','Санаты','select',['Тамақ','Киім','Қызға','Жол','Білім','Отбасы','Демалыс','Денсаулық','Стипендия','Жалақы','Фриланс','Басқа']),F('pay','Карта ма, қолма-қол ма','select',['Карта','Қолма-қол']),F('date','Күні','date'),F('name','Сипаттама','text')]],
+goal:['Мақсаттар',[F('name','Мақсат немесе арман','text'),F('pr','Прогресс, %','number'),F('date','Мерзімі','date'),F('note','Қадамдары','area')]],
+book:['Кітаптар',[F('name','Кітап, авторы','text'),F('page','Қазіргі бет','number'),F('total','Барлық бет','number'),F('note','Ой, дәйексөз','area')]]};
+const H=['Құран оқу','Спорт','Кітап 20 бет','Ерте тұру','Телефонсыз 1 сағат'];
+const day=(d=new Date)=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const today=day(),$=id=>document.getElementById(id);
+const el=(t,p,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;p&&p.append(e);return e};
+let items=[],tab='home',edit=null,db,base,ready=false;
+
+async function put(r){const{id,...d}=r;try{
+ if(db)await db.doc(base+'/'+id).set(d);else{items=items.filter(x=>x.id!==id).concat(r);localStorage.setItem('my2027',JSON.stringify(items));draw()}
+ return true}catch(e){$('msg').textContent='Сақталмады. Қайта басып көр.';return false}}
+async function del(id){try{
+ if(db)await db.doc(base+'/'+id).delete();else{items=items.filter(x=>x.id!==id);localStorage.setItem('my2027',JSON.stringify(items));draw()}
+}catch(e){$('msg').textContent='Өшірілмеді. Қайта басып көр.'}}
+const of=t=>items.filter(x=>x.type===t).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+function go(t){tab=t;edit=null;draw()}
+function stat(g,l,v,p){const c=el('div',g,null,'card');el('div',c,l,'mut');el('b',c,v);if(p!=null){const b=el('div',c,null,'bar');el('i',b).style.width=Math.min(100,p)+'%'}}
+
+const tg=n=>n.toLocaleString('kk-KZ')+' ₸';
+const total=a=>a.reduce((s,x)=>s+(+x.sum||0),0);
+function wallet(v){
+ const all=of('money'),bal=p=>all.filter(x=>(x.pay||'Карта')===p).reduce((s,x)=>s+(x.kind==='Табыс'?1:-1)*(+x.sum||0),0);
+ el('h2',v,'Ақшам');const g=el('div',v,null,'grid');
+ stat(g,'Картада',tg(bal('Карта')));
+ stat(g,'Қолма-қол',tg(bal('Қолма-қол')));
+ stat(g,'Жиналғаны',tg(total(all.filter(x=>x.kind==='Жинақ'))));
+}
+function cats(v){
+ const month=of('money').filter(x=>x.kind==='Шығыс'&&(x.date||'').startsWith(today.slice(0,7))),sum=total(month);
+ el('h2',v,'Осы айдағы шығыс: '+tg(sum));const g=el('div',v,null,'grid');
+ ['Тамақ','Киім','Қызға','Жол','Білім','Отбасы','Демалыс','Денсаулық','Басқа'].forEach(c=>{const n=total(month.filter(x=>x.cat===c));stat(g,c,tg(n),sum?n/sum*100:0)});
+}
+const cnt=r=>r?r.list.filter(x=>H.includes(x)).length:0;
+const C={'Астана':[51.17,71.43],'Алматы':[43.24,76.89],'Шымкент':[42.32,69.59],'Қарағанды':[49.8,73.1],'Ақтөбе':[50.28,57.17],'Тараз':[42.9,71.37],'Павлодар':[52.29,76.97],'Өскемен':[49.95,82.62],'Семей':[50.41,80.23],'Атырау':[47.1,51.92],'Қостанай':[53.21,63.63],'Қызылорда':[44.85,65.51],'Орал':[51.23,51.37],'Петропавл':[54.87,69.15],'Ақтау':[43.65,51.16],'Түркістан':[43.3,68.25],'Көкшетау':[53.28,69.39],'Талдықорған':[45.02,78.37]};
+function prayers(v){
+ el('h2',v,'Намаз уақыты');let city='Астана';try{city=localStorage.getItem('city')||city}catch(e){}if(!C[city])city='Астана';
+ const s=el('select',v);s.setAttribute('aria-label','Қала');Object.keys(C).forEach(c=>el('option',s,c));s.value=city;
+ s.onchange=()=>{try{localStorage.setItem('city',s.value)}catch(e){}city=s.value;show()};
+ const g=el('div',v,null,'grid');g.style.marginTop='8px';
+ function show(){g.textContent='';if(!window.adhan){el('p',g,'Уақыт жүктелмеді. Бетті жаңарт.','mut');return}
+  const p=adhan.CalculationMethod.Other();p.fajrAngle=15;p.ishaAngle=15;p.madhab=adhan.Madhab.Hanafi;
+  const t=new adhan.PrayerTimes(new adhan.Coordinates(...C[city]),new Date,p);
+  [['Таң','fajr'],['Күн шығуы','sunrise'],['Бесін','dhuhr'],['Екінті','asr'],['Ақшам','maghrib'],['Құптан','isha']].forEach(([l,k])=>stat(g,l,new Date(+t[k]+18e6).toISOString().slice(11,16)))}
+ show();el('div',v,'Есептелген шамамен уақыт. muftyat.kz кестесімен салыстырып ал.','mut');
+}
+function progress(v){
+ el('h2',v,'Соңғы 6 ай');const now=new Date;
+ for(let i=0;i<6;i++){const d=new Date(now.getFullYear(),now.getMonth()-i,1),m=day(d).slice(0,7),days=i?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():now.getDate();
+  const inM=t=>of(t).filter(x=>(x.date||'').startsWith(m)),h=Math.round(inM('habit').reduce((s,r)=>s+cnt(r),0)/(days*H.length)*100),rp=inM('report'),sc=rp.filter(x=>x.score);
+  const c=el('div',v,null,'card'),t=el('div',c);el('b',t,['Қаңтар','Ақпан','Наурыз','Сәуір','Мамыр','Маусым','Шілде','Тамыз','Қыркүйек','Қазан','Қараша','Желтоқсан'][d.getMonth()]+' '+d.getFullYear());
+  el('div',t,'Тәртіп: '+h+'%. Есеп: '+rp.length+' күн. Орташа баға: '+(sc.length?(total(sc.map(x=>({sum:x.score})))/sc.length).toFixed(1):'—'));
+  el('div',t,'Орындалған уәде: '+inM('promise').filter(x=>x.st==='Орындадым').length+'. Біткен міндет: '+inM('task').filter(x=>x.st==='Бітті').length);
+  el('i',el('div',t,null,'bar')).style.width=h+'%';}
+}
+let sm=today.slice(0,7);
+function statement(v){
+ el('h2',v,'Айлық үзінді көшірме');const all=of('money'),s=el('select',v);s.setAttribute('aria-label','Ай');
+ [...new Set([today.slice(0,7),...all.map(x=>(x.date||'').slice(0,7)).filter(Boolean)])].sort().reverse().forEach(m=>el('option',s,m));s.value=sm;s.onchange=()=>{sm=s.value;draw()};
+ const a=all.filter(x=>(x.date||'').startsWith(sm)),sum=k=>total(a.filter(x=>x.kind===k)),g=el('div',v,null,'grid');g.style.marginTop='8px';
+ stat(g,'Кіріс',tg(sum('Табыс')));stat(g,'Шығыс',tg(sum('Шығыс')));stat(g,'Жинаққа',tg(sum('Жинақ')));stat(g,'Айлық айырма',tg(sum('Табыс')-sum('Шығыс')-sum('Жинақ')));
+ const c=el('div',v,null,'card'),t=el('div',c);if(!a.length)el('div',t,'Бұл айда жазба жоқ.','mut');
+ a.forEach(x=>el('div',t,x.date+'  '+(x.kind==='Табыс'?'+':'−')+tg(+x.sum||0)+'  '+x.kind+', '+x.cat+', '+(x.pay||'Карта')+(x.name?' ('+x.name+')':'')));
+}
+const Q=[
+['Шынында, қиыншылықпен бірге жеңілдік бар.','Құран, «Шарх» сүресі, 94:6 (мағынасы)'],
+['Тамшы тама берсе, тас теседі.','Халық мақалы'],
+['Алла үшін ең сүйікті амал аз болса да тұрақты істелгені.','Хадис: Бұхари, Мүслим (мағынасы)'],
+['Ғылым таппай мақтанба.','Абай'],
+['Талапты ерге нұр жауар.','Халық мақалы'],
+['Алла ешкімге шамасы келмейтін жүк артпайды.','Құран, «Бақара» сүресі, 2:286 (мағынасы)'],
+['Екі нығметтің қадірін көп адам білмейді: денсаулық пен бос уақыт.','Хадис: Бұхари (мағынасы)'],
+['Еңбек етсең ерінбей, тояды қарның тіленбей.','Абай'],
+['Білекті бірді жығады, білімді мыңды жығады.','Халық мақалы'],
+['Амалдар ниетке қарай бағаланады.','Хадис: Бұхари, Мүслим (мағынасы)'],
+['Еңбек түбі береке.','Халық мақалы'],
+['Күшті мүмін әлсіз мүміннен қайырлырақ әрі Аллаға сүйіктірек, екеуінде де жақсылық бар.','Хадис: Мүслим (мағынасы)']];
+function quote(v){
+ const d=new Date,[q,a]=Q[Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%Q.length];
+ el('h2',v,own?'Мирас, бүгінгі нақыл сөз':'Бүгінгі нақыл сөз');const c=el('div',v,null,'card'),t=el('div',c);c.style.borderLeft='3px solid var(--ac)';
+ el('div',t,q).style.fontSize='20px';el('div',t,a,'mut');
+}
+function agenda(v){
+ el('h2',v,'Бүгінгі кесте');const wd=D[(new Date().getDay()+6)%7];
+ const a=[...week('lesson'),...week('shift')].filter(x=>x.wd===wd).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
+ const c=el('div',v,null,'card'),t=el('div',c);if(!a.length)el('div',t,'Бүгінге сабақ пен жұмыс жазылмаған.','mut');
+ a.forEach(x=>el('div',t,x.from+'–'+(x.to||'')+'  '+(x.type==='lesson'?'Сабақ: ':'Жұмыс: ')+x.name));
+ const b=el('div',v,null,'chk');el('button',b,'Сабақ кестесі').onclick=()=>go('lesson');el('button',b,'Жұмыс кестесі').onclick=()=>go('shift');
+}
+function home(v){
+ quote(v);agenda(v);
+ el('h2',v,'Бүгінгі тәртіп');const rec=items.find(x=>x.id==='h'+today)||{id:'h'+today,type:'habit',date:today,list:[]};
+ const box=el('div',v,null,'chk');
+ H.forEach(h=>{const on=rec.list.includes(h),b=el('button',box,(on?'✓ ':'')+h,on?'on':'');b.disabled=!ready;
+  b.onclick=()=>put({...rec,list:on?rec.list.filter(x=>x!==h):[...rec.list,h]})});
+ wallet(v);
+ const good=d=>{const r=items.find(x=>x.id==='h'+d);return cnt(r)>=3};
+ let d=new Date,streak=0;if(!good(today))d.setDate(d.getDate()-1);while(good(day(d))){streak++;d.setDate(d.getDate()-1)}
+ let week=0;for(let i=0;i<7;i++){const x=new Date;x.setDate(x.getDate()-i);week+=cnt(items.find(r=>r.id==='h'+day(x)))}
+ const pr=of('promise'),kept=pr.filter(x=>x.st==='Орындадым').length,closed=kept+pr.filter(x=>x.st==='Орындамадым').length;
+ el('h2',v,'Өзіме есеп');const g=el('div',v,null,'grid');
+ stat(g,'Бүгін',cnt(rec)+' / '+H.length,cnt(rec)/H.length*100);
+ stat(g,'7 күндік тәртіп',Math.round(week/(7*H.length)*100)+'%',week/(7*H.length)*100);
+ stat(g,'Қатарынан (күніне 3+ іс)',streak+' күн');
+ stat(g,'Уәдеде тұру',closed?Math.round(kept/closed*100)+'%':'—');
+ stat(g,'Ашық міндет',of('task').filter(x=>x.st!=='Бітті').length);
+ const s=new Date(2027,0,1),n=Math.floor((new Date-s)/864e5);
+ stat(g,n<0?'2027-ге дейін':'2027 өтті',n<0?-n+' күн':Math.min(100,Math.round(n/3.65))+'%');
+ const b=el('button',v,'Бүгінгі есепті жазу','go');b.style.marginTop='14px';b.onclick=()=>go('report');
+}
+
+function section(v){
+ if(tab==='money'){wallet(v);cats(v);statement(v);el('h2',v,'Жаңа жазба')}
+ const[,fields]=S[tab],form=el('form',v),cur=edit||{},plan=tab==='lesson'||tab==='shift';
+ fields.forEach(x=>{const i=el(x.t==='area'?'textarea':x.t==='select'?'select':'input',x.t==='time'?el('label',form,x.l+' '):form);i.name=x.k;if(x.t==='time')i.required=true;i.setAttribute('aria-label',x.l);
+  if(x.t==='select')x.o.forEach(o=>el('option',i,o));else{i.placeholder=x.l;if(x.t!=='area')i.type=x.t;if(x.t==='number'){i.min=0;if(x.k==='score')i.max=10;if(x.k==='pr')i.max=100}}
+  if(x.t==='date')i.title=x.l;
+  i.value=cur[x.k]??(x.t==='date'?today:x.t==='select'?x.o[0]:'');
+  if(x===fields.find(y=>y.t!=='date'&&y.t!=='select'))i.required=true});
+ const ok=el('button',form,edit?'Өзгерісті сақтау':'Қосу','go');ok.disabled=!ready;
+ form.onsubmit=async e=>{e.preventDefault();ok.disabled=true;
+  const r={...cur,...Object.fromEntries(new FormData(form)),type:tab,id:cur.id||tab+Date.now()};
+  if(await put(r)){edit=null;draw()}else ok.disabled=false};
+ const list=plan?week(tab):of(tab);let last='';if(!list.length)el('p',v,plan?'Кесте әзірге бос. Төмендегі формадан қос.':'Әзірге жазба жоқ. Алғашқысын жоғарыдан қос.','mut');
+ list.forEach(r=>{if(plan&&r.wd!==last){last=r.wd;el('h2',v,last)}const c=el('div',v,null,'card'),t=el('div',c);
+  fields.forEach(x=>{if(r[x.k])el('div',t,(x.k==='name'?'':x.l+': ')+r[x.k])});
+  if(tab==='goal'||tab==='book'){const b=el('div',t,null,'bar');el('i',b).style.width=Math.min(100,tab==='goal'?+r.pr||0:r.page/r.total*100||0)+'%'}
+  el('button',c,'Өңдеу').onclick=()=>{edit=r;draw();document.querySelector('#view form').scrollIntoView()};
+  const x=el('button',c,'Өшіру');x.onclick=()=>{if(x.dataset.sure)del(r.id);else{x.dataset.sure=1;x.textContent='Растау';x.style.color='var(--bad)'}}});
+ if(plan){el('h2',v,edit?'Өзгерту':'Кестеге қосу');v.append(form)}
+}
+let ai=null,own=false,chat=[],busy=false;
+async function ask(q){
+ busy=true;chat.push({q,a:'Ойланып жатырмын…'});const m=chat[chat.length-1];draw();
+ const data=[...items].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,150).map(({id,...r})=>r);
+ const rules='Сен '+(own?'Мирастың':'пайдаланушының')+' көмекшісісің. Кез келген тақырыпта сөйлесесің: сұрақ, жоспар, сырласу. Қазақша, жылы және шынайы жауап бер. Сыр айтқанда алдымен тыңда, асықпай кеңес бер. Аят, хадис, дәйексөзді ойдан шығарма. Өзіне зиян келтіру не өмір сүргісі келмеу туралы айтса, жақын адамына хабарласуға және 112 не 150 нөміріне қоңырау шалуға шақыр. Бүгін: '+today+'. Сайттағы жазбалар (сұраққа қатысы болса ғана қолдан): '+JSON.stringify(data);
+ const msgs=chat.slice(-10).flatMap(x=>x===m?[{role:'user',content:q}]:[{role:'user',content:x.q},{role:'assistant',content:x.a}]);
+ msgs[0]={role:'user',content:rules+'\n\n'+msgs[0].content};
+ try{const r=await ai(msgs,{cache:false});m.a=r.text}
+ catch(e){m.a='Жауап алынбады. Сәл кейін қайта сұрап көр.'}
+ busy=false;draw();
+}
+function helper(v){
+ el('h2',v,'Көмекші');
+ if(!ai){el('p',v,'Көмекші бұл көріністе қолжетімсіз. Сайтты Claude ішінде, өз аккаунтыңмен аш.','mut');return}
+ el('p',v,'Сұрақ қойғанда жазбаларың Claude-қа жіберіледі және Claude лимитің жұмсалады.','mut');
+ const box=el('div',v,null,'chk');['Сырласқым келеді','Маған жоспар құруға көмектес','Осы аптам қалай өтті?'].forEach(q=>{const b=el('button',box,q);b.disabled=busy||!ready;b.onclick=()=>ask(q)});
+ chat.forEach(m=>{const c=el('div',v,null,'card'),t=el('div',c);el('b',t,m.q);el('div',t,m.a)});
+ const f=el('form',v),i=el('textarea',f);i.placeholder='Сұрағыңды жаз';i.required=true;i.setAttribute('aria-label','Сұрақ');
+ const ok=el('button',f,'Сұрау','go');ok.disabled=busy||!ready;f.onsubmit=e=>{e.preventDefault();if(!busy&&i.value.trim())ask(i.value.trim())};
+}
+if(window.claude)claude.use('sample').then(s=>{ai=s;if(tab==='helper')draw()}).catch(()=>{});
+function draw(){
+ const n=$('nav');n.textContent='';[['home','Басты бет'],['helper','Көмекші'],['progress','Прогресс'],...Object.entries(S).map(([k,s])=>[k,s[0]])].forEach(([k,l])=>el('button',n,l,k===tab?'on':'').onclick=()=>go(k));
+ const v=$('view');v.textContent='';tab==='home'?home(v):tab==='helper'?helper(v):tab==='progress'?progress(v):section(v);
+}
+// деректер келгенде жазылып жатқан форманы өшірмейді
+function refresh(){const a=document.activeElement;if(!(a&&a.form&&$('view').contains(a)&&a.tagName!=='BUTTON'))draw()}
+const clock=()=>{const d=new Date;$('date').textContent=['Жексенбі','Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі'][d.getDay()]+', '+d.getDate()+' '+['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'][d.getMonth()]+' '+d.getFullYear()+', '+[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');$('date').style.fontSize='16px'};
+clock();setInterval(clock,1000);
+(async()=>{draw();
+ try{if(window.claude){const u=await claude.use('user');db=await claude.use('db');if(u){own=await u.isOwner();draw()}if(db&&u)base='data/users/'+await u.id();else db=null}}catch(e){db=null}
+ if(db){db.collection(base).onSnapshot(s=>{items=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata?.fromCache){ready=true;$('msg').textContent=''}refresh()},()=>{$('msg').textContent='Деректер жүктелмеді. Бетті жаңарт.'})}
+ else{try{items=JSON.parse(localStorage.getItem('my2027'))||[]}catch(e){}ready=true;$('msg').textContent='Жазбалар тек осы құрылғының браузерінде сақталады.';draw()}
+})();
+</script></body></html>
